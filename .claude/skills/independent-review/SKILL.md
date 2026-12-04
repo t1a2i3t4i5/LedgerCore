@@ -7,6 +7,7 @@ disable-model-invocation: true
 allowed-tools:
   - Bash(git rev-parse:*)
   - Bash(git merge-base:*)
+  - Bash(git ls-remote:*)
   - Bash(git diff:*)
   - Bash(git log:*)
   - Bash(git status:*)
@@ -33,6 +34,16 @@ allowed-tools:
 
 - **空** → **作業差分モード**。対象は `main...HEAD`（3 点表記。main 側の進行を混ぜないため）と、未コミットの変更の**両方**。未コミットの変更は `git diff HEAD`（追跡済みファイルの変更）と、`git status --porcelain` が `??` で返す**未追跡ファイル**の 2 つからなる。`git diff` は未追跡ファイルを一切出力しないので、`git diff HEAD` だけでは新規に足したウィジェットやテストが誰の目にも入らない
 - **数値** → **PR モード**。対象は `gh pr diff <番号>`
+
+PR モードでは、レビューを始める前に**手元のコードが PR と同じか**確かめます。差分は `gh pr diff` で PR のものが取れますが、レビュアーが周辺コードを読むのも、壊して確かめるのも手元のファイルだからです。
+
+```bash
+git ls-remote origin refs/pull/<N>/head   # PR の head の SHA
+git rev-parse HEAD
+git status --porcelain
+```
+
+2 つの SHA が違う、または `git status --porcelain` に `??` 以外の行がある → レビュアーを起動せずに中断し、「PR #N の head（<SHA>）を checkout してから再実行してください（例: `git fetch origin pull/<N>/head && git switch --detach FETCH_HEAD`）」と報告します。差分だけが PR のもので、周辺コードとテストは別のコミット、というレビューにしないためです。
 
 どちらのモードで動いているかを最初に 1 行で宣言します。
 
@@ -102,7 +113,7 @@ LedgerCore の以下の差分を、あなたの担当観点でレビューして
 
 - 「テストが何も保証していない」系の指摘は、**実装を実際に壊して `flutter test` が通ることを確かめる**。これが最も確実な判定方法
 - 壊して確かめたら **必ず元に戻す**。復元は「壊す前の内容を控えておき、Edit で書き戻す」で行い、`git status` がレビュー開始時と一致することを確認する
-- **作業差分モードで `git checkout -- <file>` を使わないこと。** このモードでは未コミットの変更そのものがレビュー対象なので、HEAD の内容に戻すと壊した部分だけでなく**レビュー対象の未コミット変更ごと消える**。退避が必要なら `git stash push -- <file>` を使い、実測後に `git stash pop` で必ず戻す
+- **作業差分モードで `git checkout -- <file>` を使わないこと。** このモードでは未コミットの変更そのものがレビュー対象なので、HEAD の内容に戻すと壊した部分だけでなく**レビュー対象の未コミット変更ごと消える**。**退避に `git stash` も使わないこと。** 壊すファイルに未コミットの変更が無いと `git stash push -- <file>` は何もせずに成功し、続く `git stash pop` がユーザーの無関係な古い stash を作業ツリーへ戻して消す。復元は上の「控えて Edit で書き戻す」だけで行う
 
 実測の結果で行き先が決まります。
 

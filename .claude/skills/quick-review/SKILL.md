@@ -7,6 +7,7 @@ allowed-tools:
   - Read
   - Bash(git rev-parse:*)
   - Bash(git merge-base:*)
+  - Bash(git ls-remote:*)
   - Bash(git diff:*)
   - Bash(git log:*)
   - Bash(git status:*)
@@ -23,6 +24,16 @@ allowed-tools:
 
 - **空** → **作業差分モード**。`main...HEAD`（main 側の進行を混ぜない 3 点表記）と未コミット変更の両方。未コミット変更は `git diff HEAD` と、`git status --porcelain` の `??` 行にある未追跡ファイルからなる。`git diff` は未追跡ファイルを出さないため、必ず両方を見る
 - **数値** → **PR モード**。`gh pr diff <番号>`
+
+PR モードでは、レビューを始める前に**手元のコードが PR と同じか**確かめます。差分は `gh pr diff` で PR のものが取れますが、レビュアーが周辺コードを読むのも、壊して確かめるのも手元のファイルだからです。
+
+```bash
+git ls-remote origin refs/pull/<N>/head   # PR の head の SHA
+git rev-parse HEAD
+git status --porcelain
+```
+
+2 つの SHA が違う、または `git status --porcelain` に `??` 以外の行がある → レビュアーを起動せずに中断し、「PR #N の head（<SHA>）を checkout してから再実行してください（例: `git fetch origin pull/<N>/head && git switch --detach FETCH_HEAD`）」と報告します。差分だけが PR のもので、周辺コードとテストは別のコミット、というレビューにしないためです。
 
 どちらのモードかを最初に宣言します。作業差分モードで `main...HEAD` が空かつ作業ツリーもクリーンなら、対象がないと伝え、レビュアーを起動せず終了します。
 
